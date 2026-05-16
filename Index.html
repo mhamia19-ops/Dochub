@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,
+
+initial-scale=1.0">
+
+<title>MedConnect | Doctor Appointment Platform</title>
+
+<!-- Tailwind CSS Engine CDN -->
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Lucide Icons Library CDN -->
+
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+
+@import
+
+url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;6
+
+00;700&display=swap');
+
+body { font-family: 'Inter', sans-serif; }
+
+</style>
+
+</head>
+
+<body class="bg-slate-50 min-h-screen text-slate-800">
+
+<!-- NAVIGATION BAR -->
+
+<nav class="bg-white border-b border-slate-100 sticky top-0 z-50">
+
+<div class="max-w-7xl mx-auto px-4 h-16 flex items-center
+
+justify-between">
+
+<div onclick="navigateTo('home')" class="flex items-center
+
+gap-2 cursor-pointer">
+
+<i data-lucide="stethoscope" class="text-blue-600 w-7
+
+h-7"></i>
+
+<span class="text-xl font-bold text-slate-900
+
+tracking-tight">Med<span class="text-blue-600">Connect</span></span>
+
+</div>
+
+<div class="flex items-center gap-4">
+
+<button onclick="navigateTo('auth')" class="text-sm
+
+font-medium text-slate-600 hover:text-blue-600 transition">Sign In /
+
+Register</button>
+
+<button onclick="openMockDashboard('patient')"
+
+class="text-xs font-semibold bg-slate-100 hover:bg-slate-200
+
+text-slate-700 px-3 py-2 rounded-lg transition flex items-center
+
+gap-1">
+
+<i data-lucide="user" class="w-3.5 h-3.5"></i>
+
+Patient DB
+  </button>
+
+<button onclick="openMockDashboard('doctor')"
+
+class="text-xs font-semibold bg-blue-50 hover:bg-blue-100
+
+text-blue-700 px-3 py-2 rounded-lg transition flex items-center
+
+gap-1">
+
+<i data-lucide="briefcase" class="w-3.5
+
+h-3.5"></i> Doctor DB
+
+</button>
+
+</div>
+
+</div>
+
+</nav>
+
+<!-- CONTAINER FOR ROUTING VIEWS -->
+
+<div id="view-container"></div>
+
+<script>
+
+// GLOBAL STATE & DATA MOCKS
+
+const MOCK_DOCTORS = [
+
+{ id: '1', name: 'Dr. Sarah Rayan', specialty:
+
+'Cardiologist', location: 'Algiers', rating: 4.9, image:
+
+'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format
+
+&fit=crop&q=80&w=400', phone: '+213 555 12 34 56', address: '05
+
+Boulevard Mohamed V, Algiers Centre, Algiers', about: 'Dr. Sarah Rayan
+
+is a senior non-invasive cardiologist with over 12 years of experience
+
+managing complex cardiovascular health conditions, specialized in
+
+echography and arterial diagnostics.' },
+
+{ id: '2', name: 'Dr. Amine Malik', specialty:
+
+'Pediatrician', location: 'Blida', rating: 4.8, image:
+
+'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=for
+
+mat&fit=crop&q=80&w=400', phone: '+213 25 41 89 22', address: '12
+
+Avenue Kritli Mokhtar, Blida City, Blida', about: 'Dr. Amine Malik
+
+offers comprehensive primary care services for infants, young
+
+children, and adolescents, prioritizing preventive family guidance and
+
+childhood developmental tracking.' },
+
+{ id: '3', name: 'Dr. Sofia Karim', specialty:
+
+'Dermatologist', location: 'Algiers', rating: 4.7, image:
+
+'https://images.unsplash.com/photo-1594824813573-246434de83fb?auto=for
+
+mat&fit=crop&q=80&w=400', phone: '+213 550 99 88 11', address: 'Zone
+
+Résidentielle Said Hamdine, Hydra, Algiers', about: 'Dr. Sofia Karim
+
+specializes in clinical dermatology, medical acne handling, cosmetic
+
+skin balancing procedures, and advanced structural micro-needling
+
+therapies.' }
+
+];
+
+let searchSpecialty = '';
+
+let searchLocation = '';
+
+let currentDoctorId = '1';
+
+let authRole = 'patient';
+ let isLoginView = true;
+
+let selectedTimeSlot = '';
+
+let isBooked = false;
+
+// SINGLE PAGE ROUTING CONTROLLER
+
+function navigateTo(view, param = null) {
+
+const container =
+
+document.getElementById('view-container');
+
+window.scrollTo(0, 0);
+
+if (view === 'home') {
+
+container.innerHTML = renderHome();
+
+} else if (view === 'auth') {
+
+container.innerHTML = renderAuth();
+
+} else if (view === 'doctor-profile' && param) {
+
+currentDoctorId = param;
+
+selectedTimeSlot = '';
+
+isBooked = false;
+
+container.innerHTML = renderDoctorProfile();
+
+} else if (view === 'patient-dashboard') {
+
+container.innerHTML = renderPatientDashboard();
+
+} else if (view === 'doctor-dashboard') {
+
+container.innerHTML = renderDoctorDashboard();
+
+}
+
+lucide.createIcons(); // Force refresh beautiful vector
+
+icons
+
+}
+
+// --- VIEW 1: HOME & SEARCH PAGE ---
+
+function renderHome() {
+
+const filtered = MOCK_DOCTORS.filter(doc =>
+
+doc.specialty.toLowerCase().includes(searchSpecialty.toLowerCase()) &&
+
+doc.location.toLowerCase().includes(searchLocation.toLowerCase())
+
+);
+
+let cardsHtml = '';
+
+if (filtered.length === 0) {
+
+cardsHtml = `
+
+<div class="col-span-full text-center py-12
+
+bg-white rounded-xl border border-slate-100">
+
+<p class="text-slate-400 font-medium">No
+
+doctors match your explicit search settings. Try adjusting
+
+criteria.</p>
+
+</div>`;
+
+} else {
+  filtered.forEach(doc => {
+
+cardsHtml += `
+
+<div class="bg-white rounded-xl border
+
+border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition
+
+duration-200 flex flex-col">
+
+<img src="${doc.image}" alt="${doc.name}"
+
+class="h-48 w-full object-cover">
+
+<div class="p-5 flex-1 flex flex-col
+
+justify-between">
+
+<div>
+
+<span class="bg-blue-50 text-blue-700
+
+text-xs font-semibold px-2.5 py-1
+
+rounded-full">${doc.specialty}</span>
+
+<h3 class="text-lg font-bold
+
+text-slate-800 mt-2">${doc.name}</h3>
+
+<div class="flex items-center gap-1
+
+text-slate-500 text-xs mt-2">
+
+<i data-lucide="map-pin"
+
+class="w-4 h-4 text-slate-400"></i>
+
+<span>${doc.location}</span>
+
+</div>
+
+</div>
+
+<button
+
+onclick="navigateTo('doctor-profile', '${doc.id}')" class="mt-5 w-full
+
+bg-slate-50 hover:bg-blue-600 hover:text-white text-slate-700
+
+font-medium py-2 px-4 rounded-lg transition text-xs flex items-center
+
+justify-center gap-1 group">
+
+Profile & Booking <i
+
+data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-0.5
+
+transition"></i>
+
+</button>
+
+</div>
+
+</div>`;
+
+});
+
+}
+
+return `
+
+<section class="bg-gradient-to-r from-blue-600
+
+to-indigo-700 text-white py-16 px-4 text-center">
+
+<div class="max-w-4xl mx-auto">
+
+<h1 class="text-3xl md:text-5xl font-extrabold
+
+mb-3 tracking-tight">Find & Book Top-Rated Medical Specialists</h1>
+
+<p class="text-base md:text-lg text-blue-100 mb-8
+
+max-w-2xl mx-auto">Skip the hold lines. Browse verified community
+
+doctors and confirm appointments instantly.</p>
+
+<form onsubmit="event.preventDefault();
+
+executeSearch();" class="bg-white p-3 rounded-xl shadow-xl flex
+flex-col md:flex-row gap-3 text-slate-800 text-left">
+
+<div class="flex-1 flex items-center gap-2
+
+border-b md:border-b-0 md:border-r border-slate-100 pb-2 md:pb-0
+
+md:pr-2">
+
+<i data-lucide="stethoscope"
+
+class="text-blue-600 shrink-0 w-5 h-5"></i>
+
+<input type="text" id="input-specialty"
+
+value="${searchSpecialty}" placeholder="Specialty (e.g.,
+
+Cardiologist)" class="w-full focus:outline-none text-sm font-medium">
+
+</div>
+
+<div class="flex-1 flex items-center gap-2">
+
+<i data-lucide="map-pin"
+
+class="text-blue-600 shrink-0 w-5 h-5"></i>
+
+<input type="text" id="input-location"
+
+value="${searchLocation}" placeholder="Location (e.g., Algiers,
+
+Blida)" class="w-full focus:outline-none text-sm font-medium">
+
+</div>
+
+<button type="submit" class="bg-blue-600
+
+hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold
+
+transition text-sm flex items-center justify-center gap-2 shadow-sm">
+
+<i data-lucide="search" class="w-4
+
+h-4"></i> Search Now
+
+</button>
+
+</form>
+
+</div>
+
+</section>
+
+<main class="max-w-7xl mx-auto py-12 px-4">
+
+<h2 class="text-xl font-bold text-slate-800 mb-6 flex
+
+items-center gap-2">
+
+<span class="inline-block w-2 h-5 bg-blue-600
+
+rounded-full"></span> Available Practitioners
+
+</h2>
+
+<div class="grid grid-cols-1 sm:grid-cols-2
+
+lg:grid-cols-3 gap-6">${cardsHtml}</div>
+
+</main>`;
+
+}
+
+function executeSearch() {
+
+searchSpecialty =
+
+document.getElementById('input-specialty').value;
+
+searchLocation =
+
+document.getElementById('input-location').value;
+
+navigateTo('home');
+
+}
+
+// --- VIEW 2: SPLIT AUTHENTICATION PANELS ---
+
+function renderAuth() {
+
+return `
+<div class="py-12 px-4 flex items-center justify-center">
+
+<div class="bg-white w-full max-w-md rounded-2xl
+
+shadow-xl border border-slate-100 overflow-hidden">
+
+<!-- Tabs for Client vs Medical practitioner split
+
+-->
+
+<div class="flex border-b text-center
+
+font-semibold text-sm">
+
+<button onclick="setAuthRole('patient')"
+
+class="flex-1 py-4 flex items-center justify-center gap-2 transition
+
+${authRole === 'patient' ? 'bg-blue-50 text-blue-600 border-b-2
+
+border-blue-600' : 'text-slate-400 hover:bg-slate-50'}">
+
+<i data-lucide="user" class="w-4 h-4"></i>
+
+Patient Portal
+
+</button>
+
+<button onclick="setAuthRole('doctor')"
+
+class="flex-1 py-4 flex items-center justify-center gap-2 transition
+
+${authRole === 'doctor' ? 'bg-blue-50 text-blue-600 border-b-2
+
+border-blue-600' : 'text-slate-400 hover:bg-slate-50'}">
+
+<i data-lucide="briefcase" class="w-4
+
+h-4"></i> Doctor Portal
+
+</button>
+
+</div>
+
+<div class="p-8">
+
+<div class="text-center mb-6">
+
+<h2 class="text-xl font-bold
+
+text-slate-800">${isLoginView ? 'Welcome Back' : 'Create Credentials
+
+Account'}</h2>
+
+<p class="text-slate-400 text-xs
+
+mt-1">Configuring access profile parameters as an active
+
+${authRole}</p>
+
+</div>
+
+<form onsubmit="event.preventDefault();
+
+handleMockAuthRedirect();" class="space-y-4">
+
+${!isLoginView ? `
+
+<div>
+
+<label class="block text-xs
+
+font-semibold text-slate-500 uppercase tracking-wider mb-1">Full Legal
+
+Name</label>
+
+<input type="text" required
+
+class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm
+
+focus:ring-2 focus:ring-blue-500 focus:outline-none">
+
+</div>` : ''}
+
+${authRole === 'doctor' && !isLoginView ?
+  <div>
+
+<label class="block text-xs
+
+font-semibold text-slate-500 uppercase tracking-wider mb-1">Certified
+
+Specialty Board</label>
+
+<input type="text" required
+
+placeholder="e.g., Neurologist" class="w-full px-3 py-2 border
+
+border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500
+
+focus:outline-none">
+
+</div>` : ''}
+
+<div>
+
+<label class="block text-xs
+
+font-semibold text-slate-500 uppercase tracking-wider mb-1">Email
+
+Address</label>
+
+<input type="email" required
+
+placeholder="user@domain.com" class="w-full px-3 py-2 border
+
+border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500
+
+focus:outline-none">
+
+</div>
+
+<div>
+
+<label class="block text-xs
+
+font-semibold text-slate-500 uppercase tracking-wider mb-1">Secure
+
+Password</label>
+
+<input type="password" required
+
+placeholder="••••••••" class="w-full px-3 py-2 border border-slate-200
+
+rounded-lg text-sm focus:ring-2 focus:ring-blue-500
+
+focus:outline-none">
+
+</div>
+
+<button type="submit" class="w-full
+
+bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg
+
+transition text-sm mt-4 shadow-sm">
+
+${isLoginView ? 'Authenticate Account'
+
+: 'Register Service Profile'}
+
+</button>
+
+</form>
+
+<div class="text-center mt-6 pt-4 border-t
+
+border-slate-100">
+
+<button onclick="toggleAuthMode()"
+
+class="text-xs text-blue-600 hover:underline font-medium">
+
+${isLoginView ? "Don't have an active
+
+register? Create one here" : 'Already registered? Shift to direct log
+
+in'}
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+  </div>`;
+
+}
+
+function setAuthRole(role) { authRole = role;
+
+navigateTo('auth'); }
+
+function toggleAuthMode() { isLoginView = !isLoginView;
+
+navigateTo('auth'); }
+
+function handleMockAuthRedirect() {
+
+navigateTo(authRole === 'doctor' ? 'doctor-dashboard' :
+
+'patient-dashboard');
+
+}
+
+// --- VIEW 3: DOCTOR PROFILE & ACTIVE BOOKING PANEL ---
+
+function renderDoctorProfile() {
+
+const doc = MOCK_DOCTORS.find(d => d.id ===
+
+currentDoctorId) || MOCK_DOCTORS[0];
+
+const slots = ['09:00 AM', '10:30 AM', '01:00 PM', '02:30
+
+PM', '04:00 PM'];
+
+let slotsHtml = '';
+
+slots.forEach(slot => {
+
+const isSelected = selectedTimeSlot === slot;
+
+slotsHtml += `
+
+<button type="button" onclick="selectSlot('${slot}')"
+
+class="py-2 px-3 text-xs font-medium border rounded-lg text-center
+
+transition ${isSelected ? 'bg-blue-600 text-white border-blue-600' :
+
+'hover:bg-slate-50 border-slate-200 text-slate-700'}">
+
+${slot}
+
+</button>`;
+
+});
+
+return `
+
+<main class="max-w-6xl mx-auto py-10 px-4">
+
+<button onclick="navigateTo('home')" class="mb-6
+
+text-slate-500 hover:text-slate-800 text-sm font-medium flex
+
+items-center gap-1">
+
+<i data-lucide="arrow-left" class="w-4 h-4"></i>
+
+Back to search results
+
+</button>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+<!-- Profile Columns Details -->
+
+<div class="lg:col-span-2 space-y-6">
+
+<div class="bg-white p-6 rounded-xl border
+
+border-slate-100 shadow-sm flex flex-col sm:flex-row gap-6
+
+items-start">
+
+<img src="${doc.image}" alt="${doc.name}"
+
+class="w-28 h-28 rounded-xl object-cover ring-4 ring-slate-50">
+<div>
+
+<span class="bg-blue-100 text-blue-800
+
+text-xs font-bold px-2.5 py-1 rounded-full">${doc.specialty}</span>
+
+<h1 class="text-2xl font-bold
+
+text-slate-900 mt-2">${doc.name}</h1>
+
+<p class="text-slate-500 text-sm mt-3
+
+leading-relaxed">${doc.about}</p>
+
+</div>
+
+</div>
+
+<!-- Map Module Panel -->
+
+<div class="bg-white p-6 rounded-xl border
+
+border-slate-100 shadow-sm space-y-4">
+
+<h3 class="font-bold text-slate-800
+
+text-lg">Practice Location & Contact</h3>
+
+<div class="grid grid-cols-1
+
+sm:grid-cols-2 gap-3 text-sm">
+
+<div class="flex items-center gap-2">
+
+<i data-lucide="phone"
+
+class="text-blue-600 w-4 h-4 shrink-0"></i>
+
+<a href="tel:${doc.phone}"
+
+class="text-slate-700 hover:underline font-medium">${doc.phone}</a>
+
+</div>
+
+<div class="flex items-center gap-2">
+
+<i data-lucide="map-pin"
+
+class="text-blue-600 w-4 h-4 shrink-0"></i>
+
+<span
+
+class="text-slate-700">${doc.location}, Algeria</span>
+
+</div>
+
+</div>
+
+<p class="text-xs text-slate-400
+
+bg-slate-50 p-2.5 rounded-lg border border-slate-100"><strong
+
+class="text-slate-600">Full Address:</strong> ${doc.address}</p>
+
+<!-- Interactive Render Mapping Box
+
+Placeholder -->
+
+<div class="w-full h-64 bg-slate-100
+
+rounded-xl relative overflow-hidden border border-slate-200 flex
+
+items-center justify-center text-slate-400">
+
+<div class="absolute inset-0
+
+opacity-20 bg-[radial-gradient(#2563eb_1px,transparent_1px)]
+
+[background-size:12px_12px]"></div>
+
+<div class="text-center z-10 px-4">
+
+<i data-lucide="map-pin"
+
+class="text-red-500 w-8 h-8 mx-auto mb-1 animate-bounce"></i>
+
+<span class="font-bold
+
+text-slate-700 text-xs block">Dynamic Clinic Map Vector</span>
+
+<span class="text-[10px]
+text-slate-400">Precision GPS Coordinates Match Active Location
+
+Profile</span>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+<!-- Sidebar Interactive Scheduler Module -->
+
+<div class="lg:col-span-1">
+
+<div class="bg-white p-6 rounded-xl border
+
+border-slate-100 shadow-sm sticky top-24">
+
+<h3 class="font-bold text-slate-800
+
+text-base mb-4 flex items-center gap-2">
+
+<i data-lucide="calendar"
+
+class="text-blue-600 w-5 h-5"></i> Instant Booking Window
+
+</h3>
+
+${isBooked ? `
+
+<div class="bg-emerald-50 border
+
+border-emerald-200 text-emerald-800 p-4 rounded-xl text-center
+
+space-y-2">
+
+<i data-lucide="check-circle"
+
+class="w-8 h-8 text-emerald-600 mx-auto"></i>
+
+<h4 class="font-bold
+
+text-sm">Appointment Requested Successfully!</h4>
+
+<p class="text-[11px]
+
+text-emerald-600">Consultation pipeline recorded. Check tracking
+
+status on your patient control dashboard profile layout.</p>
+
+</div>` : `
+
+<form onsubmit="event.preventDefault();
+
+confirmBooking();" class="space-y-4">
+
+<div>
+
+<label class="block text-[10px]
+
+font-bold text-slate-400 uppercase tracking-wider mb-1">Choose Target
+
+Date</label>
+
+<input type="date" required
+
+id="book-date" class="w-full px-3 py-2 border border-slate-200
+
+rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none
+
+font-medium">
+
+</div>
+
+<div>
+
+<label class="block text-[10px]
+
+font-bold text-slate-400 uppercase tracking-wider mb-2">Available
+
+Daily Slots</label>
+
+<div class="grid grid-cols-2
+
+gap-2">${slotsHtml}</div>
+
+</div>
+
+<button type="submit"
+${!selectedTimeSlot ? 'disabled' : ''} class="w-full mt-2 bg-blue-600
+
+hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed
+
+text-white text-xs font-semibold py-3 rounded-lg transition
+
+shadow-sm">
+
+Request Appointment Reservation
+
+</button>
+
+</form>`}
+
+</div>
+
+</div>
+
+</div>
+
+</main>`;
+
+}
+
+function selectSlot(slot) { selectedTimeSlot = slot;
+
+navigateTo('doctor-profile', currentDoctorId); }
+
+function confirmBooking() { isBooked = true;
+
+navigateTo('doctor-profile', currentDoctorId); }
+
+// --- VIEW 4: PATIENT APPOINTMENT PROFILE MANAGEMENT TRACKER
+
+---
+
+function renderPatientDashboard() {
+
+return `
+
+<div class="max-w-4xl mx-auto py-10 px-4 space-y-6">
+
+<div class="bg-white p-6 rounded-xl border
+
+border-slate-100 shadow-sm flex items-center gap-4">
+
+<div class="p-3 bg-blue-50 text-blue-600
+
+rounded-full"><i data-lucide="user" class="w-6 h-6"></i></div>
+
+<div>
+
+<h1 class="text-xl font-bold
+
+text-slate-900">Patient Treatment Hub</h1>
+
+<p class="text-slate-400 text-xs">Verify
+
+current status and tracking history logs for all submitted doctor
+
+appointments.</p>
+
+</div>
+
+</div>
+
+<div class="bg-white rounded-xl border
+
+border-slate-100 shadow-sm overflow-hidden">
+
+<div class="p-4 border-b border-slate-100
+
+bg-slate-50/50 font-bold text-slate-800 text-sm">Active Confirmed
+
+Consultations</div>
+
+<div class="divide-y divide-slate-100">
+
+<!-- Appointment 1 -->
+
+<div class="p-5 flex flex-col sm:flex-row
+
+sm:items-center justify-between gap-4">
+
+<div class="space-y-1">
+
+<h4 class="font-bold text-slate-800
+
+text-sm">Dr. Sarah Rayan</h4>
+<p class="text-xs text-blue-600
+
+font-semibold">Cardiology Clinic Specialist</p>
+
+<div class="flex flex-wrap gap-4
+
+text-[11px] text-slate-400 pt-1.5 font-medium">
+
+<span class="flex items-center
+
+gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> May 24,
+
+2026</span>
+
+<span class="flex items-center
+
+gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> 10:30 AM</span>
+
+<span class="flex items-center
+
+gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Algiers
+
+Center</span>
+
+</div>
+
+</div>
+
+<div>
+
+<span class="bg-emerald-50
+
+text-emerald-700 border border-emerald-100 text-[10px] font-bold
+
+px-2.5 py-1 rounded-full">Active Confirmed</span>
+
+</div>
+
+</div>
+
+<!-- Appointment 2 -->
+
+<div class="p-5 flex flex-col sm:flex-row
+
+sm:items-center justify-between gap-4">
+
+<div class="space-y-1">
+
+<h4 class="font-bold text-slate-800
+
+text-sm">Dr. Amine Malik</h4>
+
+<p class="text-xs text-blue-600
+
+font-semibold">Pediatric Evaluation Checkup</p>
+
+<div class="flex flex-wrap gap-4
+
+text-[11px] text-slate-400 pt-1.5 font-medium">
+
+<span class="flex items-center
+
+gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> June 02,
+
+2026</span>
+
+<span class="flex items-center
+
+gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> 01:00 PM</span>
+
+<span class="flex items-center
+
+gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Blida Main
+
+Clinic</span>
+
+</div>
+
+</div>
+
+<div>
+
+<span class="bg-amber-50
+
+text-amber-700 border border-amber-100 text-[10px] font-bold px-2.5
+
+py-1 rounded-full">Pending Verification</span>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+</div>`;
+
+}
+
+// --- VIEW 5: DOCTOR MEDICAL PRACTITIONER CONTROL CONSOLE ---
+
+function renderDoctorDashboard() {
+
+return `
+
+<div class="max-w-5xl mx-auto py-10 px-4 space-y-6">
+
+<div class="flex flex-col sm:flex-row sm:items-center
+
+justify-between gap-4 bg-white p-6 rounded-xl border border-slate-100
+
+shadow-sm">
+
+<div>
+
+<h1 class="text-xl font-bold
+
+text-slate-900">Doctor Operations Workspace</h1>
+
+<p class="text-slate-400 text-xs">Publish
+
+incoming specialty pipelines, adjust schedule timelines, and examine
+
+client lists.</p>
+
+</div>
+
+<button onclick="alert('Feature Integration
+
+Action: Form configuration to dynamically list a new diagnostic shift
+
+or service rates.')" class="bg-blue-600 hover:bg-blue-700 text-white
+
+font-semibold px-4 py-2 rounded-lg transition text-xs flex
+
+items-center justify-center gap-1.5 shadow-sm self-start
+
+sm:self-auto">
+
+<i data-lucide="plus-circle" class="w-4
+
+h-4"></i> Add New Service Room
+
+</button>
+
+</div>
+
+<!-- Summary Status Metrics -->
+
+<div class="grid grid-cols-1 sm:grid-cols-2
+
+lg:grid-cols-3 gap-4">
+
+<div class="bg-white p-4 rounded-xl border
+
+border-slate-100 shadow-sm flex items-center gap-3">
+
+<div class="p-2.5 bg-blue-50 text-blue-600
+
+rounded-lg"><i data-lucide="users" class="w-5 h-5"></i></div>
+
+<div><div class="text-xl font-bold
+
+text-slate-800">28 Registered</div><div class="text-[10px]
+
+text-slate-400 uppercase font-bold">Total Patient Files</div></div>
+
+</div>
+
+<div class="bg-white p-4 rounded-xl border
+
+border-slate-100 shadow-sm flex items-center gap-3">
+
+<div class="p-2.5 bg-emerald-50
+
+text-emerald-600 rounded-lg"><i data-lucide="calendar-check"
+
+class="w-5 h-5"></i></div>
+
+<div><div class="text-xl font-bold
+
+text-slate-800">4 Booked</div><div class="text-[10px] text-slate-400
+
+uppercase font-bold">Consultations Today</div></div>
+
+</div>
+</div>
+
+<!-- Patient Queue List Component -->
+
+<div class="bg-white rounded-xl border
+
+border-slate-100 shadow-sm overflow-hidden">
+
+<div class="p-4 border-b border-slate-100
+
+bg-slate-50/50 font-bold text-slate-800 text-sm">Patient Visit Queue
+
+Registry</div>
+
+<div class="divide-y divide-slate-100">
+
+<div class="p-4 flex items-center
+
+justify-between hover:bg-slate-50/50 transition">
+
+<div>
+
+<h5 class="text-sm font-bold
+
+text-slate-800">Kaddour Merah</h5>
+
+<span class="text-[11px]
+
+text-slate-400 block mt-0.5">Primary Reason: Routine post-op cardiac
+
+check</span>
+
+</div>
+
+<span class="bg-blue-50 text-blue-700
+
+text-[10px] font-bold px-2.5 py-1 rounded-md">09:00 AM</span>
+
+</div>
+
+<div class="p-4 flex items-center
+
+justify-between hover:bg-slate-50/50 transition">
+
+<div>
+
+<h5 class="text-sm font-bold
+
+text-slate-800">Yasmine Benchaou</h5>
+
+<span class="text-[11px]
+
+text-slate-400 block mt-0.5">Primary Reason: Echography data mapping
+
+consultation</span>
+
+</div>
+
+<span class="bg-blue-50 text-blue-700
+
+text-[10px] font-bold px-2.5 py-1 rounded-md">10:30 AM</span>
+
+</div>
+
+</div>
+
+</div>
+
+</div>`;
+
+}
+
+// HELPER FUNCTIONS FOR DEMO TOGGLES
+
+function openMockDashboard(type) {
+
+authRole = type;
+
+navigateTo(type === 'doctor' ? 'doctor-dashboard' :
+
+'patient-dashboard');
+
+}
+
+// PLATFORM INITIALIZATION ENTRYPOINT
+
+window.addEventListener('DOMContentLoaded', () => {
+
+navigateTo('home');
+  });
+
+</script>
+
+</body>
+
+</html>
